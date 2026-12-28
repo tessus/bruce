@@ -162,7 +162,8 @@ mod tests {
 
     #[test]
     fn every_line_has_the_box_width() {
-        let message = "Über Änderungen 日本語 ✅ 👨‍👩‍👧 a\tb superlongwordwithoutbreaks";
+        let message =
+            "안녕하세요 Über Café Sí Änderungen 日本語 ✅ 👨‍👩‍👧 a\tb superlongwordwithoutbreaks";
         for width in MIN_BOX_WIDTH..40 {
             for align in [Align::Left, Align::Center, Align::Right] {
                 for line in plain(message, width, align).lines() {
@@ -185,6 +186,7 @@ mod tests {
     #[test]
     fn splits_long_words() {
         assert_eq!(wrap("abcdefgh", 3, Align::Left), ["abc", "def", "gh"]);
+        assert_eq!(wrap("알았어", 3, Align::Left), ["알", "았", "어"]);
         assert_eq!(wrap("日本語", 3, Align::Left), ["日", "本", "語"]);
     }
 
