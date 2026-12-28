@@ -6,11 +6,7 @@ use crate::color::ColorMode;
 use crate::layout::{Align, Width};
 
 #[derive(Parser, Debug)]
-#[command(
-    name = "bruce",
-    version,
-    about = "Print a message in a colored, rounded box"
-)]
+#[command(name = "bruce", version, about)]
 pub struct Cli {
     /// Message; several words are joined with spaces. Read from stdin if omitted
     #[arg(value_name = "MESSAGE")]
