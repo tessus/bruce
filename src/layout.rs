@@ -8,13 +8,17 @@ pub const MIN_BOX_WIDTH: usize = 6;
 const FRAME: usize = 4;
 const TAB: &str = "    ";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Align {
     #[value(name = "left", alias = "l")]
+    #[serde(alias = "l")]
     Left,
     #[value(name = "center", alias = "c")]
+    #[serde(alias = "c")]
     Center,
     #[value(name = "right", alias = "r")]
+    #[serde(alias = "r")]
     Right,
 }
 
@@ -22,6 +26,32 @@ pub enum Align {
 pub enum Width {
     Columns(u16),
     Percent(u8),
+}
+
+impl Width {
+    /// `N` or `N%`.
+    pub fn parse(s: &str) -> Result<Width, String> {
+        if let Some(percent) = s.strip_suffix('%') {
+            number(percent)
+                .filter(|p| (1..=100).contains(p))
+                .map(|p| Width::Percent(p as u8))
+                .ok_or_else(|| "percentage must be from 1 to 100".to_string())
+        } else {
+            number(s)
+                .and_then(|n| u16::try_from(n).ok())
+                .map(Width::Columns)
+                .ok_or_else(|| "width must be a number (up to 65535) or a percentage".to_string())
+        }
+    }
+}
+
+/// Digits only, read as decimal (so "08" is 8).
+pub fn number(s: &str) -> Option<u32> {
+    if s.bytes().all(|b| b.is_ascii_digit()) {
+        s.parse().ok()
+    } else {
+        None
+    }
 }
 
 /// ANSI sequences to put around border and text; empty strings mean no color.
@@ -32,29 +62,33 @@ pub struct Paint {
     pub reset: String,
 }
 
-/// Resolve the box width from `-w` or, without it, from the defaults.
+/// Resolve the box width. `-w` is used as given, a width from a config file is
+/// capped at the terminal width, and without either the defaults apply.
 pub fn box_width(
     explicit: Option<Width>,
+    configured: Option<Width>,
     terminal: usize,
     min_width: usize,
 ) -> Result<usize, String> {
-    match explicit {
-        Some(width) => {
-            let columns = match width {
-                Width::Columns(n) => usize::from(n),
-                Width::Percent(p) => terminal * usize::from(p) / 100,
-            };
-            if columns < MIN_BOX_WIDTH {
-                return Err(format!(
-                    "width must be at least {MIN_BOX_WIDTH} columns, got {columns}"
-                ));
-            }
-            Ok(columns)
-        }
-        None => Ok((terminal / 2)
+    let Some(width) = explicit.or(configured) else {
+        return Ok((terminal / 2)
             .max(min_width)
             .min(terminal)
-            .max(MIN_BOX_WIDTH)),
+            .max(MIN_BOX_WIDTH));
+    };
+    let columns = match width {
+        Width::Columns(n) => usize::from(n),
+        Width::Percent(p) => terminal * usize::from(p) / 100,
+    };
+    if columns < MIN_BOX_WIDTH {
+        return Err(format!(
+            "width must be at least {MIN_BOX_WIDTH} columns, got {columns}"
+        ));
+    }
+    if explicit.is_some() {
+        Ok(columns)
+    } else {
+        Ok(columns.min(terminal).max(MIN_BOX_WIDTH))
     }
 }
 
@@ -213,12 +247,16 @@ mod tests {
 
     #[test]
     fn width_rules() {
-        assert_eq!(box_width(None, 200, 50), Ok(100));
-        assert_eq!(box_width(None, 80, 50), Ok(50));
-        assert_eq!(box_width(None, 30, 50), Ok(30));
-        assert_eq!(box_width(None, 3, 50), Ok(6));
-        assert_eq!(box_width(Some(Width::Columns(120)), 80, 50), Ok(120));
-        assert_eq!(box_width(Some(Width::Percent(25)), 81, 50), Ok(20));
-        assert!(box_width(Some(Width::Columns(5)), 80, 50).is_err());
+        let columns = |n| Some(Width::Columns(n));
+        let default = |terminal| box_width(None, None, terminal, 50);
+        assert_eq!(default(200), Ok(100));
+        assert_eq!(default(80), Ok(50));
+        assert_eq!(default(30), Ok(30));
+        assert_eq!(default(3), Ok(6));
+        assert_eq!(box_width(columns(120), columns(20), 80, 50), Ok(120));
+        assert_eq!(box_width(None, columns(120), 80, 50), Ok(80));
+        assert_eq!(box_width(None, columns(20), 80, 50), Ok(20));
+        assert_eq!(box_width(Some(Width::Percent(25)), None, 81, 50), Ok(20));
+        assert!(box_width(columns(5), None, 80, 50).is_err());
     }
 }

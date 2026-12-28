@@ -1,17 +1,23 @@
-mod cli;
 mod color;
+mod config;
 mod layout;
+mod options;
 mod sanitize;
+mod table;
 
 use std::env;
 use std::io::{self, IsTerminal, Read, Write};
 use std::process::ExitCode;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
+
+use crate::options::Options;
 
 /// Provisional: exit codes are still to be decided.
 const USAGE_ERROR: u8 = 2;
 const FAILURE: u8 = 1;
+
+const DEFAULT_MIN_WIDTH: usize = 50;
 
 fn terminal_width() -> usize {
     env::var("COLUMNS")
@@ -22,7 +28,7 @@ fn terminal_width() -> usize {
         .map_or(80, usize::from)
 }
 
-fn message(cli: &cli::Cli) -> Result<String, (u8, String)> {
+fn message(cli: &Options) -> Result<String, (u8, String)> {
     if let Some(message) = &cli.message {
         return Ok(message.clone());
     }
@@ -40,31 +46,18 @@ fn message(cli: &cli::Cli) -> Result<String, (u8, String)> {
     Ok(buffer)
 }
 
-fn run(cli: cli::Cli) -> Result<(), (u8, String)> {
-    let message = sanitize::sanitize(&message(&cli)?);
-    // keep_trailing_newlines and min_width come from the config file in step two.
-    let message = layout::prepare(&message, false)
-        .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;
-    let width = layout::box_width(cli.width, terminal_width(), 50).map_err(|e| (USAGE_ERROR, e))?;
-
+fn color_enabled(cli: &Options, file: &Options) -> bool {
     let environment = color::Environment {
         force_color: env::var("FORCE_COLOR").ok(),
         no_color: env::var("NO_COLOR").ok(),
         term: env::var("TERM").ok(),
         stdout_is_terminal: io::stdout().is_terminal(),
     };
-    let paint = if color::enabled(cli.color_mode, &environment) {
-        let base = cli.color.unwrap_or(color::DEFAULT_COLOR);
-        color::paint(
-            cli.border_color.unwrap_or(base),
-            cli.text_color.unwrap_or(base),
-        )
-    } else {
-        layout::Paint::default()
-    };
+    color::enabled(cli.color_mode, file.color_mode, &environment)
+}
 
-    let banner = layout::render(message, width, cli.align, &paint);
-    match io::stdout().write_all(banner.as_bytes()) {
+fn print(text: &str) -> Result<(), (u8, String)> {
+    match io::stdout().write_all(text.as_bytes()) {
         Err(e) if e.kind() != io::ErrorKind::BrokenPipe => {
             Err((FAILURE, format!("cannot write output: {e}")))
         }
@@ -72,8 +65,61 @@ fn run(cli: cli::Cli) -> Result<(), (u8, String)> {
     }
 }
 
+fn color_table(enabled: bool) -> String {
+    if enabled {
+        table::render()
+    } else {
+        "Color table not shown because color is off (--color-mode always forces it).\n".into()
+    }
+}
+
+fn load_config(cli: &Options) -> Result<Options, (u8, String)> {
+    let (file, warnings) =
+        config::load(cli.config.as_deref(), cli.no_config).map_err(|e| (USAGE_ERROR, e))?;
+    for warning in warnings {
+        eprintln!("bruce: warning: {warning}");
+    }
+    Ok(file)
+}
+
+fn run(cli: Options) -> Result<(), (u8, String)> {
+    if cli.short_help {
+        return print(&Options::command().render_help().to_string());
+    }
+    if cli.help {
+        // Help must work even with a broken config file.
+        let file = load_config(&cli).unwrap_or_default();
+        let help = Options::command().render_long_help();
+        let table = color_table(color_enabled(&cli, &file));
+        return print(&format!("{help}\n{table}"));
+    }
+
+    let file = load_config(&cli)?;
+    if cli.colors {
+        return print(&color_table(color_enabled(&cli, &file)));
+    }
+
+    let message = sanitize::sanitize(&message(&cli)?);
+    let keep = file.keep_trailing_newlines.unwrap_or(false);
+    let message = layout::prepare(&message, keep)
+        .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;
+    let min_width = file.min_width.map_or(DEFAULT_MIN_WIDTH, usize::from);
+    let width = layout::box_width(cli.width, file.width, terminal_width(), min_width)
+        .map_err(|e| (USAGE_ERROR, e))?;
+
+    let paint = if color_enabled(&cli, &file) {
+        let (border, text) = options::resolve_colors(&cli, &file);
+        color::paint(border, text)
+    } else {
+        layout::Paint::default()
+    };
+    let align = cli.align.or(file.align).unwrap_or(layout::Align::Left);
+
+    print(&layout::render(message, width, align, &paint))
+}
+
 fn main() -> ExitCode {
-    match run(cli::Cli::parse()) {
+    match run(Options::parse()) {
         Ok(()) => ExitCode::SUCCESS,
         Err((code, text)) => {
             eprintln!("bruce: {text}");
