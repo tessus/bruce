@@ -1,6 +1,7 @@
 mod cli;
 mod color;
 mod layout;
+mod sanitize;
 
 use std::env;
 use std::io::{self, IsTerminal, Read, Write};
@@ -40,7 +41,7 @@ fn message(cli: &cli::Cli) -> Result<String, (u8, String)> {
 }
 
 fn run(cli: cli::Cli) -> Result<(), (u8, String)> {
-    let message = message(&cli)?;
+    let message = sanitize::sanitize(&message(&cli)?);
     // keep_trailing_newlines and min_width come from the config file in step two.
     let message = layout::prepare(&message, false)
         .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;

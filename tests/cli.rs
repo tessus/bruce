@@ -78,3 +78,9 @@ fn errors() {
         assert!(!output.stderr.is_empty());
     }
 }
+
+#[test]
+fn control_characters_do_not_reach_the_box() {
+    let expected = "╭────────╮\n│ a      │\n│ red    │\n╰────────╯\n";
+    assert_eq!(out(&["-w", "10"], "a\r\n\x1b[31mred\x1b[0m\r\n"), expected);
+}
