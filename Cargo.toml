@@ -1,10 +1,15 @@
 [package]
 name = "bruce"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 description = "Print a banner (text in a colored box)"
 authors = ["Helmut K. C. Tessarek <tessarek@evermeet.cx>"]
 license = "MIT"
+readme = "README.md"
+repository = "https://github.com/tessus/bruce"
+keywords = ["terminal", "console", "color", "ansi"]
+categories = ["command-line-utilities"]
+include = ["src/**/*", "bruce.toml", "tests/**/*", "Cargo.*", "LICENSE", "README.md", "CHANGELOG.md"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
