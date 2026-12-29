@@ -129,3 +129,9 @@ fn help_and_color_table() {
             .success()
     );
 }
+
+#[test]
+fn default_config_ignores_a_broken_config() {
+    let printed = out(&["--config", "/nonexistent", "--default-config"], "");
+    assert_eq!(printed, include_str!("../bruce.toml"));
+}

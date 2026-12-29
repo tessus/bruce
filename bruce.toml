@@ -1,0 +1,48 @@
+# Configuration file for bruce
+#
+# Only one config file is read: $XDG_CONFIG_HOME/bruce.toml (usually
+# ~/.config/bruce.toml) if it exists, otherwise /etc/bruce.toml.
+# The files are not merged: a user file, even one with every setting
+# commented out, replaces /etc/bruce.toml completely.
+#
+# Command line options override the settings in this file. An invalid value
+# is an error, and an unknown key produces a warning.
+#
+# To change a setting, remove the '#' in front of it.
+
+# Color of border and text, from 0 to 255 (see `bruce --colors`).
+# Default: 51
+# color = 51
+
+# Color of the border only. Default: the value of `color`.
+# `-c` on the command line overrides this setting.
+# border_color = 33
+
+# Color of the text only. Default: the value of `color`.
+# `-c` on the command line overrides this setting.
+# text_color = 255
+
+# When to use color: "auto", "always" or "never".
+# "auto" uses color if the output is a terminal and TERM is not "dumb".
+# The environment variables FORCE_COLOR and NO_COLOR override this setting.
+# Default: "auto"
+# color_mode = "auto"
+
+# Total width of the box: columns (at least 6) or a percentage of the terminal
+# width, such as 60 or "50%". It is capped at the terminal width.
+# Default: half the terminal width, but at least `min_width`.
+# width = "50%"
+
+# Smallest default width. It is ignored if a width is set here or with `-w`,
+# and the box never gets wider than the terminal.
+# Default: 50
+# min_width = 50
+
+# Alignment of the text: "left", "center" or "right" (or "l", "c", "r").
+# Default: "left"
+# align = "left"
+
+# Trailing newlines are removed from the message. If true, each one adds an
+# empty line in the box instead.
+# Default: false
+# keep_trailing_newlines = false

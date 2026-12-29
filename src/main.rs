@@ -94,6 +94,11 @@ fn run(cli: Options) -> Result<(), (u8, String)> {
         return print(&format!("{help}\n{table}"));
     }
 
+    // Before loading the config, so that a broken file does not matter.
+    if cli.default_config {
+        return print(config::DEFAULT_CONFIG);
+    }
+
     let file = load_config(&cli)?;
     if cli.colors {
         return print(&color_table(color_enabled(&cli, &file)));

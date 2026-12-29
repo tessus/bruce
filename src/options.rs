@@ -86,6 +86,11 @@ pub struct Options {
     #[serde(skip)]
     pub colors: bool,
 
+    /// Print a commented example config file
+    #[arg(long, conflicts_with_all = ["words", "message", "colors"])]
+    #[serde(skip)]
+    pub default_config: bool,
+
     /// Print short help
     #[arg(short = 'h')]
     #[serde(skip)]

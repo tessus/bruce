@@ -7,6 +7,9 @@ use std::path::{Path, PathBuf};
 
 use crate::options::Options;
 
+/// The example config printed by `--default-config`.
+pub const DEFAULT_CONFIG: &str = include_str!("../bruce.toml");
+
 const SYSTEM_FILE: &str = "/etc/bruce.toml";
 
 /// The parsed config, and a warning for each unknown key.
@@ -96,6 +99,60 @@ mod tests {
             assert!(error.contains("test.toml"), "{error}");
             assert!(error.contains("line 2"), "{error}");
         }
+    }
+
+    /// Remove the '#' from the lines that have the form `# key = value`.
+    fn uncomment(text: &str) -> String {
+        text.lines()
+            .filter_map(|line| line.strip_prefix("# "))
+            .filter(|line| {
+                line.split_once(" = ")
+                    .is_some_and(|(key, _)| key.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
+            })
+            .map(|line| format!("{line}\n"))
+            .collect()
+    }
+
+    #[test]
+    fn default_config_sets_nothing() {
+        let table: toml::Table = toml::from_str(DEFAULT_CONFIG).unwrap();
+        assert!(table.is_empty());
+    }
+
+    #[test]
+    fn default_config_covers_every_key() {
+        // No `..` here: a new field must be added to one of the two groups.
+        let Options {
+            // Config keys, each of which bruce.toml has to mention
+            color,
+            border_color,
+            text_color,
+            width,
+            align,
+            color_mode,
+            min_width,
+            keep_trailing_newlines,
+            unknown,
+            // Command line only
+            words: _,
+            message: _,
+            config: _,
+            no_config: _,
+            colors: _,
+            default_config: _,
+            short_help: _,
+            help: _,
+        } = read(&uncomment(DEFAULT_CONFIG)).unwrap().0;
+
+        assert!(color.is_some());
+        assert!(border_color.is_some());
+        assert!(text_color.is_some());
+        assert!(width.is_some());
+        assert!(align.is_some());
+        assert!(color_mode.is_some());
+        assert!(min_width.is_some());
+        assert!(keep_trailing_newlines.is_some());
+        assert!(unknown.is_empty(), "{unknown:?}");
     }
 
     #[test]
