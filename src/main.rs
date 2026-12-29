@@ -11,7 +11,7 @@ use std::process::ExitCode;
 
 use clap::{CommandFactory, Parser};
 
-use crate::options::Options;
+use crate::options::{Action, Options};
 
 /// Provisional: exit codes are still to be decided.
 const USAGE_ERROR: u8 = 2;
@@ -83,28 +83,27 @@ fn load_config(cli: &Options) -> Result<Options, (u8, String)> {
 }
 
 fn run(cli: Options) -> Result<(), (u8, String)> {
-    if cli.short_help {
-        return print(&Options::command().render_help().to_string());
+    match cli.action() {
+        Action::ShortHelp => print(&Options::command().render_help().to_string()),
+        Action::LongHelp => {
+            // Help must work even with a broken config file.
+            let file = load_config(&cli).unwrap_or_default();
+            let help = Options::command().render_long_help();
+            let table = color_table(color_enabled(&cli, &file));
+            print(&format!("{help}\n{table}"))
+        }
+        // No config is loaded, so that a broken file does not matter.
+        Action::DefaultConfig => print(config::DEFAULT_CONFIG),
+        Action::ColorTable => {
+            let file = load_config(&cli)?;
+            print(&color_table(color_enabled(&cli, &file)))
+        }
+        Action::Banner => banner(&cli, &load_config(&cli)?),
     }
-    if cli.help {
-        // Help must work even with a broken config file.
-        let file = load_config(&cli).unwrap_or_default();
-        let help = Options::command().render_long_help();
-        let table = color_table(color_enabled(&cli, &file));
-        return print(&format!("{help}\n{table}"));
-    }
+}
 
-    // Before loading the config, so that a broken file does not matter.
-    if cli.default_config {
-        return print(config::DEFAULT_CONFIG);
-    }
-
-    let file = load_config(&cli)?;
-    if cli.colors {
-        return print(&color_table(color_enabled(&cli, &file)));
-    }
-
-    let message = sanitize::sanitize(&message(&cli)?);
+fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
+    let message = sanitize::sanitize(&message(cli)?);
     let keep = file.keep_trailing_newlines.unwrap_or(false);
     let message = layout::prepare(&message, keep)
         .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;
@@ -112,8 +111,8 @@ fn run(cli: Options) -> Result<(), (u8, String)> {
     let width = layout::box_width(cli.width, file.width, terminal_width(), min_width)
         .map_err(|e| (USAGE_ERROR, e))?;
 
-    let paint = if color_enabled(&cli, &file) {
-        let (border, text) = options::resolve_colors(&cli, &file);
+    let paint = if color_enabled(cli, file) {
+        let (border, text) = options::resolve_colors(cli, file);
         color::paint(border, text)
     } else {
         layout::Paint::default()

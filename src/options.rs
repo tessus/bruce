@@ -102,6 +102,33 @@ pub struct Options {
     pub help: bool,
 }
 
+/// What a call of bruce is asked to do.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Action {
+    ShortHelp,
+    LongHelp,
+    DefaultConfig,
+    ColorTable,
+    Banner,
+}
+
+impl Options {
+    /// If several are asked for, the first one listed here wins.
+    pub fn action(&self) -> Action {
+        if self.short_help {
+            Action::ShortHelp
+        } else if self.help {
+            Action::LongHelp
+        } else if self.default_config {
+            Action::DefaultConfig
+        } else if self.colors {
+            Action::ColorTable
+        } else {
+            Action::Banner
+        }
+    }
+}
+
 /// Border and text color. `--color` also overrides the specific keys of a file.
 pub fn resolve_colors(cli: &Options, file: &Options) -> (u8, u8) {
     let base = file.color.unwrap_or(DEFAULT_COLOR);
@@ -137,6 +164,16 @@ fn parse_color(s: &str) -> Result<u8, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn action_priority() {
+        let action = |args: &[&str]| Options::parse_from([&["bruce"], args].concat()).action();
+        assert_eq!(action(&["hi"]), Action::Banner);
+        assert_eq!(action(&["--colors"]), Action::ColorTable);
+        assert_eq!(action(&["--default-config"]), Action::DefaultConfig);
+        assert_eq!(action(&["--colors", "--help"]), Action::LongHelp);
+        assert_eq!(action(&["--help", "-h"]), Action::ShortHelp);
+    }
 
     #[test]
     fn color_precedence() {
