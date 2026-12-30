@@ -40,6 +40,7 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 | `--text-color <0-255>`   | Color of the text                                |
 | `-w`, `--width <N\|N%>`  | Box width in columns or percent of the terminal  |
 | `-a`, `--align <ALIGN>`  | `left`, `center`, `right` (or `l`, `c`, `r`)     |
+| `-b`, `--border <STYLE>` | Border style, see below                          |
 | `--color-mode <WHEN>`    | `auto`, `always`, `never`                        |
 | `--config <FILE>`        | Use this config file instead of the default ones |
 | `--no-config`            | Read no config file                              |
@@ -55,6 +56,18 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 - Long lines are wrapped at spaces. Words that don't fit are split.
 - Tabs become 4 spaces. ANSI sequences and other control characters are removed from the message.
 - Only real newlines break lines. A typed `\n` is printed as is.
+
+### Border styles
+
+| Style     | Short      | Looks like                       |
+|-----------|------------|----------------------------------|
+| `none`    | `o`, `off` | no frame and no padding          |
+| `hidden`  | `h`        | a frame of spaces                |
+| `normal`  | `n`        | `┌───┐`                          |
+| `rounded` | `r`        | `╭───╮` (default)                |
+| `thick`   | `t`        | `┏━━━┓`                          |
+| `double`  | `d`        | `╔═══╗`                          |
+| `ascii`   | `a`        | `+---+`                          |
 
 ## Colors
 
@@ -82,6 +95,7 @@ color_mode = "auto"             # auto, always, never
 width = "50%"                   # or columns; capped at the terminal width
 min_width = 50                  # only for the default width
 align = "left"                  # left, center, right
+border = "rounded"              # see "Border styles"
 keep_trailing_newlines = false  # true: each adds an empty line in the box
 ```
 

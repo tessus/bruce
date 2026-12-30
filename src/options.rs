@@ -7,6 +7,7 @@ use clap::Parser;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 
+use crate::border::Border;
 use crate::color::{ColorMode, DEFAULT_COLOR};
 use crate::layout::{Align, MIN_BOX_WIDTH, Width, number};
 
@@ -37,6 +38,10 @@ pub struct Options {
     /// Text alignment (also l, c, r) [default: left]
     #[arg(short, long, value_enum)]
     pub align: Option<Align>,
+
+    /// Border style; short forms: o h n r t d a [default: rounded]
+    #[arg(short, long, value_enum, value_name = "STYLE")]
+    pub border: Option<Border>,
 
     /// When to use color
     #[arg(long, value_enum, value_name = "WHEN")]

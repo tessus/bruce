@@ -64,6 +64,7 @@ pub fn load(file: Option<&Path>, disabled: bool) -> Result<(Options, Vec<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::border::Border;
     use crate::layout::{Align, Width};
 
     fn read(text: &str) -> Result<(Options, Vec<String>), String> {
@@ -74,12 +75,21 @@ mod tests {
     fn all_keys() {
         let (config, warnings) = read(
             "color = 51\nborder_color = 33\ntext_color = 255\ncolor_mode = \"auto\"\n\
-             width = \"50%\"\nmin_width = 50\nalign = \"c\"\nkeep_trailing_newlines = true\n",
+             width = \"50%\"\nmin_width = 50\nalign = \"c\"\nborder = \"off\"\nkeep_trailing_newlines = true\n",
         )
         .unwrap();
         assert!(warnings.is_empty());
         assert_eq!(config.width, Some(Width::Percent(50)));
         assert_eq!(config.align, Some(Align::Center));
+        assert_eq!(config.border, Some(Border::Off));
+        for (value, border) in [
+            ("o", Border::Off),
+            ("none", Border::Off),
+            ("t", Border::Thick),
+        ] {
+            let text = format!("border = \"{value}\"");
+            assert_eq!(read(&text).unwrap().0.border, Some(border));
+        }
         assert_eq!(
             read("width = 40").unwrap().0.width,
             Some(Width::Columns(40))
@@ -129,6 +139,7 @@ mod tests {
             text_color,
             width,
             align,
+            border,
             color_mode,
             min_width,
             keep_trailing_newlines,
@@ -149,6 +160,7 @@ mod tests {
         assert!(text_color.is_some());
         assert!(width.is_some());
         assert!(align.is_some());
+        assert!(border.is_some());
         assert!(color_mode.is_some());
         assert!(min_width.is_some());
         assert!(keep_trailing_newlines.is_some());

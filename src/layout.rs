@@ -3,9 +3,9 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+use crate::border::Border;
+
 pub const MIN_BOX_WIDTH: usize = 6;
-/// Two border characters and two spaces of padding.
-const FRAME: usize = 4;
 const TAB: &str = "    ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, serde::Deserialize)]
@@ -57,8 +57,8 @@ pub fn number(s: &str) -> Option<u32> {
 /// ANSI sequences to put around border and text; empty strings mean no color.
 #[derive(Default)]
 pub struct Paint {
-    pub border: String,
-    pub text: String,
+    pub border_color: String,
+    pub text_color: String,
     pub reset: String,
 }
 
@@ -164,34 +164,59 @@ fn pad(text: &str, width: usize, align: Align) -> String {
     format!("{}{text}{}", " ".repeat(left), " ".repeat(free - left))
 }
 
-pub fn render(message: &str, box_width: usize, align: Align, paint: &Paint) -> String {
-    let text_width = box_width - FRAME;
-    let bar = "─".repeat(box_width - 2);
+/// The top or bottom line of the frame.
+fn edge(left: char, fill: char, right: char, width: usize) -> String {
+    let fill = fill.to_string().repeat(width - 2);
+    format!("{left}{fill}{right}")
+}
+
+pub fn render(
+    message: &str,
+    box_width: usize,
+    align: Align,
+    border: Border,
+    paint: &Paint,
+) -> String {
+    let text_width = box_width - border.frame_width();
+    let chars = border.chars();
     let Paint {
-        border,
-        text,
+        border_color,
+        text_color,
         reset,
     } = paint;
 
-    let mut out = format!("{border}╭{bar}╮{reset}\n");
+    let mut out = String::new();
+    if let Some(c) = &chars {
+        let top = edge(c.top_left, c.horizontal, c.top_right, box_width);
+        out.push_str(&format!("{border_color}{top}{reset}\n"));
+    }
     for line in message.split('\n') {
         for wrapped in wrap(line, text_width, align) {
             let body = pad(&wrapped, text_width, align);
-            out.push_str(&format!(
-                "{border}│{reset} {text}{body}{reset} {border}│{reset}\n"
-            ));
+            let body = format!("{text_color}{body}{reset}");
+            match &chars {
+                Some(c) => {
+                    let side = format!("{border_color}{}{reset}", c.vertical);
+                    out.push_str(&format!("{side} {body} {side}\n"));
+                }
+                None => out.push_str(&format!("{body}\n")),
+            }
         }
     }
-    out.push_str(&format!("{border}╰{bar}╯{reset}\n"));
+    if let Some(c) = &chars {
+        let bottom = edge(c.bottom_left, c.horizontal, c.bottom_right, box_width);
+        out.push_str(&format!("{border_color}{bottom}{reset}\n"));
+    }
     out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::ValueEnum;
 
     fn plain(message: &str, width: usize, align: Align) -> String {
-        render(message, width, align, &Paint::default())
+        render(message, width, align, Border::Rounded, &Paint::default())
     }
 
     #[test]
@@ -200,11 +225,23 @@ mod tests {
             "안녕하세요 Über Café Sí Änderungen 日本語 ✅ 👨‍👩‍👧 a\tb superlongwordwithoutbreaks";
         for width in MIN_BOX_WIDTH..40 {
             for align in [Align::Left, Align::Center, Align::Right] {
-                for line in plain(message, width, align).lines() {
-                    assert_eq!(display_width(line), width, "{align:?} {line:?}");
+                for border in Border::value_variants() {
+                    let paint = Paint::default();
+                    for line in render(message, width, align, *border, &paint).lines() {
+                        assert_eq!(display_width(line), width, "{border:?} {line:?}");
+                    }
                 }
             }
         }
+    }
+
+    #[test]
+    fn border_styles() {
+        let draw = |border| render("hi", 6, Align::Left, border, &Paint::default());
+        assert_eq!(draw(Border::Off), "hi    \n");
+        assert_eq!(draw(Border::Hidden), "      \n  hi  \n      \n");
+        assert_eq!(draw(Border::Thick), "┏━━━━┓\n┃ hi ┃\n┗━━━━┛\n");
+        assert_eq!(draw(Border::Ascii), "+----+\n| hi |\n+----+\n");
     }
 
     #[test]

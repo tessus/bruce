@@ -1,3 +1,4 @@
+mod border;
 mod color;
 mod config;
 mod layout;
@@ -119,7 +120,9 @@ fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
     };
     let align = cli.align.or(file.align).unwrap_or(layout::Align::Left);
 
-    print(&layout::render(message, width, align, &paint))
+    let border = cli.border.or(file.border).unwrap_or_default();
+
+    print(&layout::render(message, width, align, border, &paint))
 }
 
 fn main() -> ExitCode {

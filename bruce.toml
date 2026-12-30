@@ -42,6 +42,12 @@
 # Default: "left"
 # align = "left"
 
+# Border style: "none", "hidden", "normal", "rounded", "thick", "double" or
+# "ascii" (or "o", "h", "n", "r", "t", "d", "a"; "off" also means "none").
+# "hidden" keeps the space of the frame, "none" removes it.
+# Default: "rounded"
+# border = "rounded"
+
 # Trailing newlines are removed from the message. If true, each one adds an
 # empty line in the box instead.
 # Default: false

@@ -44,8 +44,8 @@ pub fn enabled(cli: Option<ColorMode>, config: Option<ColorMode>, env: &Environm
 
 pub fn paint(border: u8, text: u8) -> Paint {
     Paint {
-        border: format!("\x1b[38;5;{border}m"),
-        text: format!("\x1b[38;5;{text}m"),
+        border_color: format!("\x1b[38;5;{border}m"),
+        text_color: format!("\x1b[38;5;{text}m"),
         reset: "\x1b[0m".to_string(),
     }
 }
