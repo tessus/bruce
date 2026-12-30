@@ -32,23 +32,24 @@ bruce -w 60% -a right -c 208 Warning   # width, alignment and color
 bruce -- "-v is not an option here"    # message starting with a hyphen
 ```
 
-| Option                   | Description                                      |
-|--------------------------|--------------------------------------------------|
-| `-m`, `--message <TEXT>` | Message, instead of positional arguments         |
-| `-c`, `--color <0-255>`  | Color of border and text (default: 51)           |
-| `--border-color <0-255>` | Color of the border                              |
-| `--text-color <0-255>`   | Color of the text                                |
-| `-w`, `--width <N\|N%>`  | Box width in columns or percent of the terminal  |
-| `-a`, `--align <ALIGN>`  | `left`, `center`, `right` (or `l`, `c`, `r`)     |
-| `-b`, `--border <STYLE>` | Border style, see below                          |
-| `--color-mode <WHEN>`    | `auto`, `always`, `never`                        |
-| `--config <FILE>`        | Use this config file instead of the default ones |
-| `--no-config`            | Read no config file                              |
-| `--colors`               | Show the table of the 256 colors                 |
-| `--borders`              | Show all border styles                           |
-| `--default-config`       | Print a commented example config file            |
-| `-h` / `--help`          | Short help / long help with borders and colors   |
-| `-V`, `--version`        | Print the version                                |
+| Option                   | Description                                         |
+|--------------------------|-----------------------------------------------------|
+| `-m`, `--message <TEXT>` | Message, instead of positional arguments            |
+| `-c`, `--color <0-255>`  | Color of border and text (default: 51)              |
+| `--border-color <0-255>` | Color of the border                                 |
+| `--text-color <0-255>`   | Color of the text                                   |
+| `-w`, `--width <N\|N%>`  | Box width in columns or percent of the terminal     |
+| `-a`, `--align <ALIGN>`  | `left`, `center`, `right` (or `l`, `c`, `r`)        |
+| `-b`, `--border <STYLE>` | Border style, see below                             |
+| `-t`, `--title <TEXT>`   | Title in the top border (not with `hidden`, `none`) |
+| `--color-mode <WHEN>`    | `auto`, `always`, `never`                           |
+| `--config <FILE>`        | Use this config file instead of the default ones    |
+| `--no-config`            | Read no config file                                 |
+| `--colors`               | Show the table of the 256 colors                    |
+| `--borders`              | Show all border styles                              |
+| `--default-config`       | Print a commented example config file               |
+| `-h` / `--help`          | Short help / long help with borders and colors      |
+| `-V`, `--version`        | Print the version                                   |
 
 ### Layout
 

@@ -3,7 +3,7 @@
 use clap::ValueEnum;
 
 use crate::border::Border;
-use crate::layout::{self, Align, Paint};
+use crate::layout::{self, Align, Layout, Paint};
 
 /// One small box per border style, labeled with its names.
 pub fn borders() -> String {
@@ -21,7 +21,13 @@ pub fn borders() -> String {
             };
             let label = format!("{name} ({short}{default})");
             let paint = Paint::default();
-            Some(layout::render(&label, 28, Align::Left, border, &paint))
+            let layout = Layout {
+                width: 28,
+                align: Align::Left,
+                border,
+                title: None,
+            };
+            Some(layout::render(&label, &layout, &paint))
         })
         .collect()
 }

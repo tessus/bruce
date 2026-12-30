@@ -76,6 +76,11 @@ pub struct Options {
     #[serde(skip)]
     pub message: Option<String>,
 
+    /// Title in the top border; not shown with a hidden or no border
+    #[arg(short, long, value_name = "TEXT", allow_hyphen_values = true)]
+    #[serde(skip)]
+    pub title: Option<String>,
+
     /// Use this config file instead of the default ones
     #[arg(long, value_name = "FILE", conflicts_with = "no_config")]
     #[serde(skip)]

@@ -148,3 +148,12 @@ fn border_list() {
     assert!(!list.contains('\x1b'));
     assert!(!bruce(&["--borders", "hi"], "").status.success());
 }
+
+#[test]
+fn title() {
+    let expected = "╭─ a b ────╮\n│ hi       │\n╰──────────╯\n";
+    assert_eq!(out(&["-w", "12", "-t", "a\n\x1b[31mb", "hi"], ""), expected);
+    assert!(out(&["-w", "12", "-t", "", "hi"], "").starts_with("╭──────────╮"));
+    assert!(!out(&["-b", "none", "-t", "gone", "hi"], "").contains("gone"));
+    assert!(!bruce(&["-t", "only a title"], "").status.success());
+}

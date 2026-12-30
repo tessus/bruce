@@ -164,21 +164,78 @@ fn pad(text: &str, width: usize, align: Align) -> String {
     format!("{}{text}{}", " ".repeat(left), " ".repeat(free - left))
 }
 
-/// The top or bottom line of the frame.
-fn edge(left: char, fill: char, right: char, width: usize) -> String {
-    let fill = fill.to_string().repeat(width - 2);
-    format!("{left}{fill}{right}")
+/// How the box looks, apart from its colors.
+#[derive(Clone, Copy, Debug)]
+pub struct Layout<'a> {
+    pub width: usize,
+    pub align: Align,
+    pub border: Border,
+    /// Only shown if the border is visible.
+    pub title: Option<&'a str>,
 }
 
-pub fn render(
-    message: &str,
-    box_width: usize,
-    align: Align,
-    border: Border,
+/// Cut `title` to `room` columns, ending in `ellipsis`.
+/// `None` if not even the ellipsis fits.
+fn shorten(title: &str, room: usize, ellipsis: &str) -> Option<String> {
+    if room == 0 {
+        None
+    } else if display_width(title) <= room {
+        Some(title.to_string())
+    } else {
+        let keep = room.checked_sub(display_width(ellipsis))?;
+        Some(format!(
+            "{}{ellipsis}",
+            &title[..fitting_prefix(title, keep)]
+        ))
+    }
+}
+
+/// The top or bottom line of the frame, with an optional title.
+fn edge(
+    left: char,
+    fill: char,
+    right: char,
+    width: usize,
+    title: Option<(&str, &str)>,
     paint: &Paint,
 ) -> String {
-    let text_width = box_width - border.frame_width();
+    let Paint {
+        border_color,
+        text_color,
+        reset,
+    } = paint;
+    let line = |n: usize| fill.to_string().repeat(n);
+    // Corners, one fill character on each side and two spaces.
+    let room = width.saturating_sub(6);
+    let title = title.and_then(|(title, ellipsis)| shorten(title, room, ellipsis));
+    match title {
+        Some(title) => {
+            let rest = line(width - 5 - display_width(&title));
+            format!(
+                "{border_color}{left}{fill} {reset}{text_color}{title}{reset}\
+                 {border_color} {rest}{right}{reset}\n"
+            )
+        }
+        None => format!("{border_color}{left}{}{right}{reset}\n", line(width - 2)),
+    }
+}
+
+pub fn render(message: &str, layout: &Layout, paint: &Paint) -> String {
+    let Layout {
+        width,
+        align,
+        border,
+        title,
+    } = *layout;
+    let text_width = width - border.frame_width();
+    // A hidden border hides its title, too.
     let chars = border.chars();
+    let title = title.filter(|_| border != Border::Hidden);
+    let ellipsis = if border == Border::Ascii {
+        "..."
+    } else {
+        "…"
+    };
     let Paint {
         border_color,
         text_color,
@@ -187,8 +244,8 @@ pub fn render(
 
     let mut out = String::new();
     if let Some(c) = &chars {
-        let top = edge(c.top_left, c.horizontal, c.top_right, box_width);
-        out.push_str(&format!("{border_color}{top}{reset}\n"));
+        let title = title.map(|title| (title, ellipsis));
+        out += &edge(c.top_left, c.horizontal, c.top_right, width, title, paint);
     }
     for line in message.split('\n') {
         for wrapped in wrap(line, text_width, align) {
@@ -204,8 +261,8 @@ pub fn render(
         }
     }
     if let Some(c) = &chars {
-        let bottom = edge(c.bottom_left, c.horizontal, c.bottom_right, box_width);
-        out.push_str(&format!("{border_color}{bottom}{reset}\n"));
+        let (left, right) = (c.bottom_left, c.bottom_right);
+        out += &edge(left, c.horizontal, right, width, None, paint);
     }
     out
 }
@@ -215,8 +272,21 @@ mod tests {
     use super::*;
     use clap::ValueEnum;
 
+    fn boxed(width: usize, align: Align, border: Border, title: Option<&str>) -> Layout<'_> {
+        Layout {
+            width,
+            align,
+            border,
+            title,
+        }
+    }
+
     fn plain(message: &str, width: usize, align: Align) -> String {
-        render(message, width, align, Border::Rounded, &Paint::default())
+        render(
+            message,
+            &boxed(width, align, Border::Rounded, None),
+            &Paint::default(),
+        )
     }
 
     #[test]
@@ -227,7 +297,13 @@ mod tests {
             for align in [Align::Left, Align::Center, Align::Right] {
                 for border in Border::value_variants() {
                     let paint = Paint::default();
-                    for line in render(message, width, align, *border, &paint).lines() {
+                    for line in render(
+                        message,
+                        &boxed(width, align, *border, Some("Ünï 日本語 title")),
+                        &paint,
+                    )
+                    .lines()
+                    {
                         assert_eq!(display_width(line), width, "{border:?} {line:?}");
                     }
                 }
@@ -237,7 +313,13 @@ mod tests {
 
     #[test]
     fn border_styles() {
-        let draw = |border| render("hi", 6, Align::Left, border, &Paint::default());
+        let draw = |border| {
+            render(
+                "hi",
+                &boxed(6, Align::Left, border, None),
+                &Paint::default(),
+            )
+        };
         assert_eq!(draw(Border::Off), "hi    \n");
         assert_eq!(draw(Border::Hidden), "      \n  hi  \n      \n");
         assert_eq!(draw(Border::Thick), "┏━━━━┓\n┃ hi ┃\n┗━━━━┛\n");
@@ -295,5 +377,22 @@ mod tests {
         assert_eq!(box_width(None, columns(20), 80, 50), Ok(20));
         assert_eq!(box_width(Some(Width::Percent(25)), None, 81, 50), Ok(20));
         assert!(box_width(columns(5), None, 80, 50).is_err());
+    }
+
+    #[test]
+    fn titles() {
+        let top = |width, border, title| {
+            let layout = boxed(width, Align::Left, border, Some(title));
+            let out = render("hi", &layout, &Paint::default());
+            out.lines().next().unwrap().to_string()
+        };
+        assert_eq!(top(14, Border::Rounded, "Deploy"), "╭─ Deploy ───╮");
+        assert_eq!(top(12, Border::Rounded, "Deploy"), "╭─ Deploy ─╮");
+        assert_eq!(top(11, Border::Rounded, "Deploy"), "╭─ Depl… ─╮");
+        assert_eq!(top(11, Border::Ascii, "Deploy"), "+- De... -+");
+        assert_eq!(top(8, Border::Ascii, "Deploy"), "+------+");
+        assert_eq!(top(6, Border::Rounded, "Deploy"), "╭────╮");
+        assert_eq!(top(14, Border::Hidden, "Deploy"), " ".repeat(14));
+        assert_eq!(top(14, Border::Off, "Deploy"), "hi            ");
     }
 }

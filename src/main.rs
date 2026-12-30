@@ -125,7 +125,20 @@ fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
 
     let border = cli.border.or(file.border).unwrap_or_default();
 
-    print(&layout::render(message, width, align, border, &paint))
+    // A title is one line.
+    let title = cli
+        .title
+        .as_deref()
+        .map(|title| sanitize::sanitize(title).replace(['\n', '\t'], " "))
+        .filter(|title| !title.is_empty());
+
+    let layout = layout::Layout {
+        width,
+        align,
+        border,
+        title: title.as_deref(),
+    };
+    print(&layout::render(message, &layout, &paint))
 }
 
 fn main() -> ExitCode {
