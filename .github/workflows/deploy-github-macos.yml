@@ -1,4 +1,4 @@
-name: macOS release assets
+name: Continuous Deployment - GitHub - macOS
 
 on:
   workflow_run:
