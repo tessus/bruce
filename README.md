@@ -45,8 +45,9 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 | `--config <FILE>`        | Use this config file instead of the default ones |
 | `--no-config`            | Read no config file                              |
 | `--colors`               | Show the table of the 256 colors                 |
+| `--borders`              | Show all border styles                           |
 | `--default-config`       | Print a commented example config file            |
-| `-h` / `--help`          | Short help / long help with the color table      |
+| `-h` / `--help`          | Short help / long help with borders and colors   |
 | `-V`, `--version`        | Print the version                                |
 
 ### Layout

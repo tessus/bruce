@@ -122,6 +122,7 @@ fn help_and_color_table() {
     assert!(out(&["--help"], "").contains("Color table not shown"));
     let help = out(&["--help", "--color-mode", "always"], "");
     assert!(help.contains("--no-config") && help.contains("\x1b[48;5;255m"));
+    assert!(help.find("rounded (r, default)") < help.find("\x1b[48;5;"));
     assert!(out(&["--colors", "--color-mode", "always"], "").contains("Grays"));
     assert!(
         !bruce(&["--config", "/nonexistent", "hi"], "")
@@ -134,4 +135,16 @@ fn help_and_color_table() {
 fn default_config_ignores_a_broken_config() {
     let printed = out(&["--config", "/nonexistent", "--default-config"], "");
     assert_eq!(printed, include_str!("../bruce.toml"));
+}
+
+#[test]
+fn border_list() {
+    let list = out(&["--borders", "--color-mode", "always"], "");
+    for name in [
+        "none", "hidden", "normal", "rounded", "thick", "double", "ascii",
+    ] {
+        assert!(list.contains(name), "{name}");
+    }
+    assert!(!list.contains('\x1b'));
+    assert!(!bruce(&["--borders", "hi"], "").status.success());
 }

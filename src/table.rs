@@ -1,4 +1,30 @@
-//! The table of the 256 colors.
+//! The tables of the 256 colors and of the border styles.
+
+use clap::ValueEnum;
+
+use crate::border::Border;
+use crate::layout::{self, Align, Paint};
+
+/// One small box per border style, labeled with its names.
+pub fn borders() -> String {
+    Border::value_variants()
+        .iter()
+        .filter_map(|&border| {
+            let value = border.to_possible_value()?;
+            let mut names = value.get_name_and_aliases();
+            let name = names.next()?;
+            let short = names.collect::<Vec<_>>().join(", ");
+            let default = if border == Border::default() {
+                ", default"
+            } else {
+                ""
+            };
+            let label = format!("{name} ({short}{default})");
+            let paint = Paint::default();
+            Some(layout::render(&label, 28, Align::Left, border, &paint))
+        })
+        .collect()
+}
 
 /// Approximate brightness of a color, using the xterm defaults.
 fn is_light(n: u8) -> bool {

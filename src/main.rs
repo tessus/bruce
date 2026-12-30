@@ -91,7 +91,8 @@ fn run(cli: Options) -> Result<(), (u8, String)> {
             let file = load_config(&cli).unwrap_or_default();
             let help = Options::command().render_long_help();
             let table = color_table(color_enabled(&cli, &file));
-            print(&format!("{help}\n{table}"))
+            let borders = table::borders();
+            print(&format!("{help}\nBorder styles\n{borders}\n{table}"))
         }
         // No config is loaded, so that a broken file does not matter.
         Action::DefaultConfig => print(config::DEFAULT_CONFIG),
@@ -99,6 +100,8 @@ fn run(cli: Options) -> Result<(), (u8, String)> {
             let file = load_config(&cli)?;
             print(&color_table(color_enabled(&cli, &file)))
         }
+        // Without color and config, so that a broken file does not matter.
+        Action::BorderList => print(&table::borders()),
         Action::Banner => banner(&cli, &load_config(&cli)?),
     }
 }

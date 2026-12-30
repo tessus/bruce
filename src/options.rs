@@ -91,6 +91,11 @@ pub struct Options {
     #[serde(skip)]
     pub colors: bool,
 
+    /// Show all border styles
+    #[arg(long, conflicts_with_all = ["words", "message", "colors", "default_config"])]
+    #[serde(skip)]
+    pub borders: bool,
+
     /// Print a commented example config file
     #[arg(long, conflicts_with_all = ["words", "message", "colors"])]
     #[serde(skip)]
@@ -101,7 +106,7 @@ pub struct Options {
     #[serde(skip)]
     pub short_help: bool,
 
-    /// Print help with the color table
+    /// Print help with the border styles and the color table
     #[arg(long)]
     #[serde(skip)]
     pub help: bool,
@@ -114,6 +119,7 @@ pub enum Action {
     LongHelp,
     DefaultConfig,
     ColorTable,
+    BorderList,
     Banner,
 }
 
@@ -128,6 +134,8 @@ impl Options {
             Action::DefaultConfig
         } else if self.colors {
             Action::ColorTable
+        } else if self.borders {
+            Action::BorderList
         } else {
             Action::Banner
         }
@@ -175,6 +183,7 @@ mod tests {
         let action = |args: &[&str]| Options::parse_from([&["bruce"], args].concat()).action();
         assert_eq!(action(&["hi"]), Action::Banner);
         assert_eq!(action(&["--colors"]), Action::ColorTable);
+        assert_eq!(action(&["--borders"]), Action::BorderList);
         assert_eq!(action(&["--default-config"]), Action::DefaultConfig);
         assert_eq!(action(&["--colors", "--help"]), Action::LongHelp);
         assert_eq!(action(&["--help", "-h"]), Action::ShortHelp);

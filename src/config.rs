@@ -150,6 +150,7 @@ mod tests {
             config: _,
             no_config: _,
             colors: _,
+            borders: _,
             default_config: _,
             short_help: _,
             help: _,
