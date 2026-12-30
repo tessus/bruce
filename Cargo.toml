@@ -1,6 +1,6 @@
 [package]
 name = "bruce"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "Print a banner (text in a colored box)"
 authors = ["Helmut K. C. Tessarek <tessarek@evermeet.cx>"]
