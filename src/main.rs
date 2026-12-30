@@ -138,7 +138,11 @@ fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
         border,
         title: title.as_deref(),
     };
-    print(&layout::render(message, &layout, &paint))
+    let lines = |n: Option<u8>| "\n".repeat(usize::from(n.unwrap_or(0)));
+    let before = lines(cli.before.or(file.before));
+    let after = lines(cli.after.or(file.after));
+    let banner = layout::render(message, &layout, &paint);
+    print(&format!("{before}{banner}{after}"))
 }
 
 fn main() -> ExitCode {

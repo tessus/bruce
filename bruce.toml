@@ -48,6 +48,11 @@
 # Default: "rounded"
 # border = "rounded"
 
+# Empty lines printed before and after the box, from 0 to 255.
+# Default: 0
+# before = 0
+# after = 0
+
 # Trailing newlines are removed from the message. If true, each one adds an
 # empty line in the box instead.
 # Default: false

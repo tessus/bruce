@@ -75,12 +75,13 @@ mod tests {
     fn all_keys() {
         let (config, warnings) = read(
             "color = 51\nborder_color = 33\ntext_color = 255\ncolor_mode = \"auto\"\n\
-             width = \"50%\"\nmin_width = 50\nalign = \"c\"\nborder = \"off\"\nkeep_trailing_newlines = true\n",
+             width = \"50%\"\nmin_width = 50\nalign = \"c\"\nborder = \"off\"\nbefore = 1\nafter = 2\nkeep_trailing_newlines = true\n",
         )
         .unwrap();
         assert!(warnings.is_empty());
         assert_eq!(config.width, Some(Width::Percent(50)));
         assert_eq!(config.align, Some(Align::Center));
+        assert_eq!((config.before, config.after), (Some(1), Some(2)));
         assert_eq!(config.border, Some(Border::Off));
         for (value, border) in [
             ("o", Border::Off),
@@ -140,6 +141,8 @@ mod tests {
             width,
             align,
             border,
+            before,
+            after,
             color_mode,
             min_width,
             keep_trailing_newlines,
@@ -163,6 +166,8 @@ mod tests {
         assert!(width.is_some());
         assert!(align.is_some());
         assert!(border.is_some());
+        assert!(before.is_some());
+        assert!(after.is_some());
         assert!(color_mode.is_some());
         assert!(min_width.is_some());
         assert!(keep_trailing_newlines.is_some());

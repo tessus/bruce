@@ -47,6 +47,14 @@ pub struct Options {
     #[arg(long, value_enum, value_name = "WHEN")]
     pub color_mode: Option<ColorMode>,
 
+    /// Empty lines before the box [default: 0]
+    #[arg(short = 'B', long, value_name = "N", value_parser = parse_lines)]
+    pub before: Option<u8>,
+
+    /// Empty lines after the box [default: 0]
+    #[arg(short = 'A', long, value_name = "N", value_parser = parse_lines)]
+    pub after: Option<u8>,
+
     // ---- config file only ----
     #[arg(skip)]
     pub min_width: Option<u16>,
@@ -171,6 +179,12 @@ fn width_from_toml<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<
         ))),
         width => Ok(Some(width)),
     }
+}
+
+fn parse_lines(s: &str) -> Result<u8, String> {
+    number(s)
+        .and_then(|n| u8::try_from(n).ok())
+        .ok_or_else(|| "number of lines must be from 0 to 255".to_string())
 }
 
 fn parse_color(s: &str) -> Result<u8, String> {

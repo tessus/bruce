@@ -42,6 +42,8 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 | `-a`, `--align <ALIGN>`  | `left`, `center`, `right` (or `l`, `c`, `r`)        |
 | `-b`, `--border <STYLE>` | Border style, see below                             |
 | `-t`, `--title <TEXT>`   | Title in the top border (not with `hidden`, `none`) |
+| `-B`, `--before <N>`     | Empty lines before the box                          |
+| `-A`, `--after <N>`      | Empty lines after the box                           |
 | `--color-mode <WHEN>`    | `auto`, `always`, `never`                           |
 | `--config <FILE>`        | Use this config file instead of the default ones    |
 | `--no-config`            | Read no config file                                 |
@@ -61,15 +63,15 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 
 ### Border styles
 
-| Style     | Short      | Looks like                       |
-|-----------|------------|----------------------------------|
-| `none`    | `o`, `off` | no frame and no padding          |
-| `hidden`  | `h`        | a frame of spaces                |
-| `normal`  | `n`        | `┌───┐`                          |
-| `rounded` | `r`        | `╭───╮` (default)                |
-| `thick`   | `t`        | `┏━━━┓`                          |
-| `double`  | `d`        | `╔═══╗`                          |
-| `ascii`   | `a`        | `+---+`                          |
+| Style     | Short      | Looks like                   |
+|-----------|------------|------------------------------|
+| `none`    | `o`, `off` | no frame and no padding      |
+| `hidden`  | `h`        | a frame of spaces            |
+| `normal`  | `n`        | `┌───┐`                      |
+| `rounded` | `r`        | `╭───╮` (default)            |
+| `thick`   | `t`        | `┏━━━┓`                      |
+| `double`  | `d`        | `╔═══╗`                      |
+| `ascii`   | `a`        | `+---+`                      |
 
 ## Colors
 
@@ -98,6 +100,8 @@ width = "50%"                   # or columns; capped at the terminal width
 min_width = 50                  # only for the default width
 align = "left"                  # left, center, right
 border = "rounded"              # see "Border styles"
+before = 0                      # empty lines before the box
+after = 0                       # empty lines after the box
 keep_trailing_newlines = false  # true: each adds an empty line in the box
 ```
 

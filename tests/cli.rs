@@ -157,3 +157,25 @@ fn title() {
     assert!(!out(&["-b", "none", "-t", "gone", "hi"], "").contains("gone"));
     assert!(!bruce(&["-t", "only a title"], "").status.success());
 }
+
+#[test]
+fn lines_before_and_after() {
+    let out_plain = out(
+        &[
+            "-w",
+            "6",
+            "-B",
+            "2",
+            "-A",
+            "1",
+            "--color-mode",
+            "always",
+            "a",
+        ],
+        "",
+    );
+    assert!(out_plain.starts_with("\n\n\x1b") && out_plain.ends_with("\x1b[0m\n\n"));
+    let hidden = out(&["-w", "6", "-B", "3", "-b", "h", "a"], "");
+    assert_eq!(hidden, "\n\n\n      \n  a   \n      \n");
+    assert!(!bruce(&["-B", "256", "a"], "").status.success());
+}
