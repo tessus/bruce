@@ -17,6 +17,7 @@ jobs:
     runs-on: ${{ matrix.config.OS }}
     permissions:
       contents: read
+    continue-on-error: ${{ matrix.config.OPTIONAL == true }}
     strategy:
       fail-fast: false
       matrix:
@@ -27,8 +28,8 @@ jobs:
           - { OS: ubuntu-latest, TARGET: "armv7-unknown-linux-gnueabihf" }
           - { OS: ubuntu-latest, TARGET: "aarch64-unknown-linux-gnu" }
           - { OS: ubuntu-latest, TARGET: "aarch64-unknown-linux-musl" }
-          - { OS: macos-15, TARGET: "x86_64-apple-darwin" }
-          - { OS: macos-15, TARGET: "aarch64-apple-darwin" }
+          - { OS: macos-15, TARGET: "x86_64-apple-darwin", OPTIONAL: true }
+          - { OS: macos-15, TARGET: "aarch64-apple-darwin", OPTIONAL: true }
           - { OS: windows-latest, TARGET: "x86_64-pc-windows-msvc" }
 
     steps:
@@ -88,7 +89,7 @@ jobs:
           fi
 
       - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: bruce-${{ matrix.config.TARGET }}
           path: bruce-${{ env.RELEASE_VERSION }}-${{ matrix.config.TARGET }}.*
@@ -96,6 +97,7 @@ jobs:
   publish:
     name: Publish Release
     needs: build
+    if: ${{ always() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -112,9 +114,10 @@ jobs:
           echo "RELEASE_TAG=${TAG}" >> $GITHUB_ENV
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           path: artifacts
+          pattern: bruce-*
           merge-multiple: true
 
       - name: Upload the release
