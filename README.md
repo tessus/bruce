@@ -44,6 +44,8 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 | `-t`, `--title <TEXT>`   | Title in the top border (not with `hidden`, `none`) |
 | `-B`, `--before <N>`     | Empty lines before the box                          |
 | `-A`, `--after <N>`      | Empty lines after the box                           |
+| `-p`, `--preset <NAME>`  | Use a preset from the config file                   |
+| `--presets`              | Show the available presets                          |
 | `--color-mode <WHEN>`    | `auto`, `always`, `never`                           |
 | `--config <FILE>`        | Use this config file instead of the default ones    |
 | `--no-config`            | Read no config file                                 |
@@ -89,7 +91,7 @@ bruce always emits 256-color codes and does not downgrade them for terminals wit
 
 ## Configuration
 
-Only one file is read: `$XDG_CONFIG_HOME/bruce.toml` (usually `~/.config/bruce.toml`) if it exists, otherwise `/etc/bruce.toml`. The files are not merged.
+Only one file is read: `$XDG_CONFIG_HOME/bruce.toml` (usually `~/.config/bruce.toml`) if it exists, otherwise `/etc/bruce.toml`. The files are not merged. Only [presets](#presets) can also come from `/etc/bruce.toml` if there is a user file.
 
 ```toml
 color = 51
@@ -108,6 +110,28 @@ keep_trailing_newlines = false  # true: each adds an empty line in the box
 All keys are optional. `bruce --default-config` prints a commented file to start from.
 
 Command line options override the file. `-c` also overrides `border_color` and `text_color`. An invalid value is an error, and an unknown key produces a warning.
+
+### Presets
+
+A preset is a named group of settings, used with `--preset <NAME>`:
+
+```toml
+[preset.warning]
+title = "Warning"
+color = 208
+border = "thick"
+```
+
+```sh
+bruce --preset warning "Disk almost full"
+bruce --presets     # list the presets and the files they come from
+```
+
+A preset may set any config key, and `title`. Put presets after the general settings of the file.
+
+The first of these that sets a value wins: command line, preset, general settings of the file, built-in default. A `color` also beats `border_color` and `text_color` from a later place in that list. `FORCE_COLOR` and `NO_COLOR` rank above a preset's `color_mode`.
+
+A preset is looked up in the user file first, then in `/etc/bruce.toml`. Presets of the same name are not combined. With `--config`, only that file is used.
 
 ## License
 

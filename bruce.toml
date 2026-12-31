@@ -1,9 +1,10 @@
 # Configuration file for bruce
 #
-# Only one config file is read: $XDG_CONFIG_HOME/bruce.toml (usually
+# The settings come from one file: $XDG_CONFIG_HOME/bruce.toml (usually
 # ~/.config/bruce.toml) if it exists, otherwise /etc/bruce.toml.
 # The files are not merged: a user file, even one with every setting
-# commented out, replaces /etc/bruce.toml completely.
+# commented out, replaces the settings of /etc/bruce.toml completely.
+# Only presets are still looked up there (see the end of this file).
 #
 # Command line options override the settings in this file. An invalid value
 # is an error, and an unknown key produces a warning.
@@ -57,3 +58,14 @@
 # empty line in the box instead.
 # Default: false
 # keep_trailing_newlines = false
+
+# Presets are named groups of settings, selected with `--preset <name>`. They
+# may set any key above, and `title`. A preset overrides the settings above,
+# and command line options override the preset.
+# A preset that is not in the user file is looked up in /etc/bruce.toml.
+# Presets have to come after all the settings above.
+#
+#   [preset.warning]
+#   title = "Warning"
+#   color = 208
+#   border = "thick"

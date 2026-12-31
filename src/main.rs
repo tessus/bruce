@@ -47,14 +47,14 @@ fn message(cli: &Options) -> Result<String, (u8, String)> {
     Ok(buffer)
 }
 
-fn color_enabled(cli: &Options, file: &Options) -> bool {
+fn color_enabled(cli: &Options, configured: Option<color::ColorMode>) -> bool {
     let environment = color::Environment {
         force_color: env::var("FORCE_COLOR").ok(),
         no_color: env::var("NO_COLOR").ok(),
         term: env::var("TERM").ok(),
         stdout_is_terminal: io::stdout().is_terminal(),
     };
-    color::enabled(cli.color_mode, file.color_mode, &environment)
+    color::enabled(cli.color_mode, configured, &environment)
 }
 
 fn print(text: &str) -> Result<(), (u8, String)> {
@@ -74,13 +74,41 @@ fn color_table(enabled: bool) -> String {
     }
 }
 
-fn load_config(cli: &Options) -> Result<Options, (u8, String)> {
-    let (file, warnings) =
-        config::load(cli.config.as_deref(), cli.no_config).map_err(|e| (USAGE_ERROR, e))?;
+fn warn(warnings: &[String]) {
     for warning in warnings {
         eprintln!("bruce: warning: {warning}");
     }
-    Ok(file)
+}
+
+fn load_config(cli: &Options) -> Result<config::Config, (u8, String)> {
+    let config =
+        config::load(cli.config.as_deref(), cli.no_config).map_err(|e| (USAGE_ERROR, e))?;
+    warn(&config.warnings);
+    Ok(config)
+}
+
+fn preset_list(config: &config::Config) -> Result<(), (u8, String)> {
+    let (presets, warnings) = config::presets(config).map_err(|e| (USAGE_ERROR, e))?;
+    warn(&warnings);
+    if presets.is_empty() {
+        return print("No presets defined.\n");
+    }
+    let width = presets.keys().map(|name| name.len()).max().unwrap_or(0);
+    let list: String = presets
+        .iter()
+        .map(|(name, (path, _))| format!("{name:width$}  {}\n", path.display()))
+        .collect();
+    print(&list)
+}
+
+/// The preset asked for, or one that sets nothing.
+fn selected_preset(cli: &Options, config: &config::Config) -> Result<Options, (u8, String)> {
+    let Some(name) = &cli.preset else {
+        return Ok(Options::default());
+    };
+    let (preset, warnings) = config::find_preset(config, name).map_err(|e| (USAGE_ERROR, e))?;
+    warn(&warnings);
+    Ok(preset)
 }
 
 fn run(cli: Options) -> Result<(), (u8, String)> {
@@ -88,47 +116,72 @@ fn run(cli: Options) -> Result<(), (u8, String)> {
         Action::ShortHelp => print(&Options::command().render_help().to_string()),
         Action::LongHelp => {
             // Help must work even with a broken config file.
-            let file = load_config(&cli).unwrap_or_default();
+            let file = load_config(&cli).unwrap_or_default().options;
             let help = Options::command().render_long_help();
-            let table = color_table(color_enabled(&cli, &file));
+            let table = color_table(color_enabled(&cli, file.color_mode));
             let borders = table::borders();
             print(&format!("{help}\nBorder styles\n{borders}\n{table}"))
         }
         // No config is loaded, so that a broken file does not matter.
         Action::DefaultConfig => print(config::DEFAULT_CONFIG),
         Action::ColorTable => {
-            let file = load_config(&cli)?;
-            print(&color_table(color_enabled(&cli, &file)))
+            let file = load_config(&cli)?.options;
+            print(&color_table(color_enabled(&cli, file.color_mode)))
         }
         // Without color and config, so that a broken file does not matter.
         Action::BorderList => print(&table::borders()),
-        Action::Banner => banner(&cli, &load_config(&cli)?),
+        Action::PresetList => preset_list(&load_config(&cli)?),
+        Action::Banner => {
+            let config = load_config(&cli)?;
+            let preset = selected_preset(&cli, &config)?;
+            banner(&cli, &preset, &config.options)
+        }
     }
 }
 
-fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
+fn banner(cli: &Options, preset: &Options, file: &Options) -> Result<(), (u8, String)> {
     let message = sanitize::sanitize(&message(cli)?);
-    let keep = file.keep_trailing_newlines.unwrap_or(false);
+    let keep = preset
+        .keep_trailing_newlines
+        .or(file.keep_trailing_newlines)
+        .unwrap_or(false);
     let message = layout::prepare(&message, keep)
         .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;
-    let min_width = file.min_width.map_or(DEFAULT_MIN_WIDTH, usize::from);
-    let width = layout::box_width(cli.width, file.width, terminal_width(), min_width)
-        .map_err(|e| (USAGE_ERROR, e))?;
+    let min_width = preset
+        .min_width
+        .or(file.min_width)
+        .map_or(DEFAULT_MIN_WIDTH, usize::from);
+    let width = layout::box_width(
+        cli.width,
+        preset.width.or(file.width),
+        terminal_width(),
+        min_width,
+    )
+    .map_err(|e| (USAGE_ERROR, e))?;
 
-    let paint = if color_enabled(cli, file) {
-        let (border, text) = options::resolve_colors(cli, file);
+    let paint = if color_enabled(cli, preset.color_mode.or(file.color_mode)) {
+        let (border, text) = options::resolve_colors(cli, preset, file);
         color::paint(border, text)
     } else {
         layout::Paint::default()
     };
-    let align = cli.align.or(file.align).unwrap_or(layout::Align::Left);
+    let align = cli
+        .align
+        .or(preset.align)
+        .or(file.align)
+        .unwrap_or(layout::Align::Left);
 
-    let border = cli.border.or(file.border).unwrap_or_default();
+    let border = cli
+        .border
+        .or(preset.border)
+        .or(file.border)
+        .unwrap_or_default();
 
     // A title is one line.
     let title = cli
         .title
         .as_deref()
+        .or(preset.title.as_deref())
         .map(|title| sanitize::sanitize(title).replace(['\n', '\t'], " "))
         .filter(|title| !title.is_empty());
 
@@ -139,8 +192,8 @@ fn banner(cli: &Options, file: &Options) -> Result<(), (u8, String)> {
         title: title.as_deref(),
     };
     let lines = |n: Option<u8>| "\n".repeat(usize::from(n.unwrap_or(0)));
-    let before = lines(cli.before.or(file.before));
-    let after = lines(cli.after.or(file.after));
+    let before = lines(cli.before.or(preset.before).or(file.before));
+    let after = lines(cli.after.or(preset.after).or(file.after));
     let banner = layout::render(message, &layout, &paint);
     print(&format!("{before}{banner}{after}"))
 }

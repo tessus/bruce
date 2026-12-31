@@ -13,7 +13,7 @@ use crate::layout::{Align, MIN_BOX_WIDTH, Width, number};
 
 // A new option is both a long option and a config key, unless it is marked
 // with `serde(skip)` (command line only) or `arg(skip)` (config file only).
-#[derive(Parser, Deserialize, Default, Debug)]
+#[derive(Parser, Deserialize, Clone, Default, Debug)]
 #[command(name = "bruce", version, about, disable_help_flag = true)]
 #[serde(default)]
 pub struct Options {
@@ -55,7 +55,17 @@ pub struct Options {
     #[arg(short = 'A', long, value_name = "N", value_parser = parse_lines)]
     pub after: Option<u8>,
 
+    // ---- command line and presets ----
+    /// Title in the top border; not shown with a hidden or no border
+    #[arg(short, long, value_name = "TEXT", allow_hyphen_values = true)]
+    pub title: Option<String>,
+
     // ---- config file only ----
+    /// The `[preset.<name>]` tables
+    #[arg(skip)]
+    #[serde(rename = "preset")]
+    pub presets: BTreeMap<String, Options>,
+
     #[arg(skip)]
     pub min_width: Option<u16>,
 
@@ -68,6 +78,16 @@ pub struct Options {
     pub unknown: BTreeMap<String, toml::Value>,
 
     // ---- command line only ----
+    /// Use a preset from the config file
+    #[arg(short, long, value_name = "NAME")]
+    #[serde(skip)]
+    pub preset: Option<String>,
+
+    /// Show the available presets
+    #[arg(long = "presets", conflicts_with_all = ["words", "message", "colors", "borders", "default_config"])]
+    #[serde(skip)]
+    pub list_presets: bool,
+
     /// Message; several words are joined with spaces. Read from stdin if omitted
     #[arg(value_name = "MESSAGE")]
     #[serde(skip)]
@@ -83,11 +103,6 @@ pub struct Options {
     )]
     #[serde(skip)]
     pub message: Option<String>,
-
-    /// Title in the top border; not shown with a hidden or no border
-    #[arg(short, long, value_name = "TEXT", allow_hyphen_values = true)]
-    #[serde(skip)]
-    pub title: Option<String>,
 
     /// Use this config file instead of the default ones
     #[arg(long, value_name = "FILE", conflicts_with = "no_config")]
@@ -133,6 +148,7 @@ pub enum Action {
     DefaultConfig,
     ColorTable,
     BorderList,
+    PresetList,
     Banner,
 }
 
@@ -149,21 +165,29 @@ impl Options {
             Action::ColorTable
         } else if self.borders {
             Action::BorderList
+        } else if self.list_presets {
+            Action::PresetList
         } else {
             Action::Banner
         }
     }
 }
 
-/// Border and text color. `--color` also overrides the specific keys of a file.
-pub fn resolve_colors(cli: &Options, file: &Options) -> (u8, u8) {
-    let base = file.color.unwrap_or(DEFAULT_COLOR);
-    let pick = |specific: Option<u8>, configured: Option<u8>| {
-        specific.or(cli.color).or(configured).unwrap_or(base)
+/// Border and text color. A higher level's `color` beats the specific keys of
+/// a lower one: command line, then preset, then the file's general settings.
+pub fn resolve_colors(cli: &Options, preset: &Options, file: &Options) -> (u8, u8) {
+    let pick = |from_cli: Option<u8>, from_preset: Option<u8>, from_file: Option<u8>| {
+        from_cli
+            .or(cli.color)
+            .or(from_preset)
+            .or(preset.color)
+            .or(from_file)
+            .or(file.color)
+            .unwrap_or(DEFAULT_COLOR)
     };
     (
-        pick(cli.border_color, file.border_color),
-        pick(cli.text_color, file.text_color),
+        pick(cli.border_color, preset.border_color, file.border_color),
+        pick(cli.text_color, preset.text_color, file.text_color),
     )
 }
 
@@ -203,9 +227,25 @@ mod tests {
         assert_eq!(action(&["hi"]), Action::Banner);
         assert_eq!(action(&["--colors"]), Action::ColorTable);
         assert_eq!(action(&["--borders"]), Action::BorderList);
+        assert_eq!(action(&["--presets"]), Action::PresetList);
         assert_eq!(action(&["--default-config"]), Action::DefaultConfig);
         assert_eq!(action(&["--colors", "--help"]), Action::LongHelp);
         assert_eq!(action(&["--help", "-h"]), Action::ShortHelp);
+    }
+
+    #[test]
+    fn preset_colors() {
+        let none = Options::default();
+        let file = Options {
+            border_color: Some(33),
+            ..Options::default()
+        };
+        let preset = Options {
+            color: Some(208),
+            ..Options::default()
+        };
+        assert_eq!(resolve_colors(&none, &preset, &file), (208, 208));
+        assert_eq!(resolve_colors(&none, &none, &file), (33, DEFAULT_COLOR));
     }
 
     #[test]
@@ -216,7 +256,7 @@ mod tests {
             border_color: Some(2),
             ..Options::default()
         };
-        let colors = |args: &[&str]| resolve_colors(&parse(args), &file);
+        let colors = |args: &[&str]| resolve_colors(&parse(args), &Options::default(), &file);
         assert_eq!(colors(&[]), (2, 1));
         assert_eq!(colors(&["-c", "9"]), (9, 9));
         assert_eq!(colors(&["-c", "9", "--text-color", "3"]), (9, 3));

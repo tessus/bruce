@@ -1,5 +1,7 @@
-//! Config files. Only one is read; there is no merging.
+//! Config files. General settings come from one file only; presets may also
+//! come from the system file. Nothing is merged.
 
+use std::collections::BTreeMap;
 use std::env;
 use std::fs;
 use std::io;
@@ -14,13 +16,103 @@ const SYSTEM_FILE: &str = "/etc/bruce.toml";
 
 /// The parsed config, and a warning for each unknown key.
 fn parse(text: &str, path: &Path) -> Result<(Options, Vec<String>), String> {
-    let options: Options = toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))?;
-    let warnings = options
+    let mut options: Options =
+        toml::from_str(text).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Each unknown key with an optional hint.
+    let mut unknown: Vec<(String, String)> = options
         .unknown
         .keys()
-        .map(|key| format!("{}: unknown key `{key}`", path.display()))
+        .map(|key| (key.clone(), String::new()))
+        .collect();
+    // A title can only be set in a preset.
+    if options.title.take().is_some() {
+        unknown.push(("title".into(), String::new()));
+    }
+    for (name, preset) in &mut options.presets {
+        for (key, value) in &preset.unknown {
+            // TOML reads `[preset.a.b]` as a table `b` inside the preset `a`.
+            let hint = if value.is_table() {
+                format!(" (for a dot in a preset name, use [preset.\"{name}.{key}\"])")
+            } else {
+                String::new()
+            };
+            unknown.push((format!("preset.{name}.{key}"), hint));
+        }
+        if !preset.presets.is_empty() {
+            unknown.push((format!("preset.{name}.preset"), String::new()));
+        }
+        preset.presets.clear();
+    }
+    let warnings = unknown
+        .iter()
+        .map(|(key, hint)| format!("{}: unknown key `{key}`{hint}", path.display()))
         .collect();
     Ok((options, warnings))
+}
+
+/// What was read.
+#[derive(Default, Debug)]
+pub struct Config {
+    pub options: Options,
+    pub warnings: Vec<String>,
+    path: Option<PathBuf>,
+    /// A further file that may provide presets
+    system: Option<PathBuf>,
+}
+
+fn read_file(path: &Path) -> Result<Option<(Options, Vec<String>)>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => parse(&text, path).map(Some),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+/// All presets with the file they come from, and the warnings of the system
+/// file if it had to be read.
+type Presets = BTreeMap<String, (PathBuf, Options)>;
+
+pub fn presets(config: &Config) -> Result<(Presets, Vec<String>), String> {
+    let mut all = Presets::new();
+    let mut warnings = Vec::new();
+    let mut add = |path: &Path, options: Options| {
+        for (name, preset) in options.presets {
+            all.insert(name, (path.to_path_buf(), preset));
+        }
+    };
+    let system = match &config.system {
+        Some(path) => read_file(path)?.map(|read| (path, read)),
+        None => None,
+    };
+    if let Some((path, (options, found))) = system {
+        warnings = found;
+        add(path, options);
+    }
+    // Added last, so that it replaces a system preset of the same name.
+    if let Some(path) = &config.path {
+        add(path, config.options.clone());
+    }
+    Ok((all, warnings))
+}
+
+/// The system file is only read if the preset is not in the first file.
+pub fn find_preset(config: &Config, name: &str) -> Result<(Options, Vec<String>), String> {
+    if let Some(preset) = config.options.presets.get(name) {
+        return Ok((preset.clone(), Vec::new()));
+    }
+    let (mut all, warnings) = presets(config)?;
+    match all.remove(name) {
+        Some((_, preset)) => Ok((preset, warnings)),
+        None => {
+            let names: Vec<String> = all.into_keys().collect();
+            let available = if names.is_empty() {
+                "none".to_string()
+            } else {
+                names.join(", ")
+            };
+            Err(format!("unknown preset `{name}` (available: {available})"))
+        }
+    }
 }
 
 /// The user file and the system file, in order of preference.
@@ -38,24 +130,34 @@ fn default_files() -> Vec<PathBuf> {
 }
 
 /// Read the first file that exists. A broken one does not fall through.
-fn first_existing(files: &[PathBuf]) -> Result<(Options, Vec<String>), String> {
-    for path in files {
-        match fs::read_to_string(path) {
-            Ok(text) => return parse(&text, path),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+fn first_existing(files: &[PathBuf]) -> Result<Config, String> {
+    for (index, path) in files.iter().enumerate() {
+        if let Some((options, warnings)) = read_file(path)? {
+            let system = files[index + 1..].last().cloned();
+            return Ok(Config {
+                options,
+                warnings,
+                path: Some(path.clone()),
+                system,
+            });
         }
     }
-    Ok((Options::default(), Vec::new()))
+    Ok(Config::default())
 }
 
 /// `file` is `--config`, which must exist; `disabled` is `--no-config`.
-pub fn load(file: Option<&Path>, disabled: bool) -> Result<(Options, Vec<String>), String> {
+pub fn load(file: Option<&Path>, disabled: bool) -> Result<Config, String> {
     match file {
-        _ if disabled => Ok((Options::default(), Vec::new())),
+        _ if disabled => Ok(Config::default()),
         Some(path) => {
             let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            parse(&text, path)
+            let (options, warnings) = parse(&text, path)?;
+            Ok(Config {
+                options,
+                warnings,
+                path: Some(path.to_path_buf()),
+                system: None,
+            })
         }
         None => first_existing(&default_files()),
     }
@@ -155,6 +257,9 @@ mod tests {
             colors: _,
             borders: _,
             title: _,
+            presets: _,
+            preset: _,
+            list_presets: _,
             default_config: _,
             short_help: _,
             help: _,
@@ -190,12 +295,77 @@ mod tests {
         fs::write(&user, "color = 1").unwrap();
         fs::write(&system, "color = 2\ntext_color = 3").unwrap();
 
-        let (config, _) = first_existing(&[user.clone(), system.clone()]).unwrap();
+        let config = first_existing(&[user.clone(), system.clone()])
+            .unwrap()
+            .options;
         assert_eq!((config.color, config.text_color), (Some(1), None));
-        let (config, _) = first_existing(&[missing, system.clone()]).unwrap();
+        let config = first_existing(&[missing, system.clone()]).unwrap().options;
         assert_eq!(config.color, Some(2));
         fs::write(&user, "color =").unwrap();
         assert!(first_existing(&[user, system]).is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn presets_from_both_files() {
+        let dir = env::temp_dir().join(format!("bruce-preset-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let files = [dir.join("user"), dir.join("system")];
+        fs::write(&files[0], "[preset.a]\ncolor = 1\n").unwrap();
+        fs::write(
+            &files[1],
+            "color = 9\n[preset.a]\ntext_color = 2\n[preset.b]\ncolor = 3\n",
+        )
+        .unwrap();
+        let config = first_existing(&files).unwrap();
+        assert_eq!(config.options.color, None);
+
+        let (a, _) = find_preset(&config, "a").unwrap();
+        assert_eq!((a.color, a.text_color), (Some(1), None));
+        assert_eq!(find_preset(&config, "b").unwrap().0.color, Some(3));
+        let error = find_preset(&config, "c").unwrap_err();
+        assert!(error.contains("available: a, b"), "{error}");
+
+        // A broken system file only matters if it has to be read.
+        fs::write(&files[1], "color =").unwrap();
+        assert!(find_preset(&config, "a").is_ok());
+        assert!(find_preset(&config, "b").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn preset_keys() {
+        let (options, warnings) = read(
+            "title = \"top\"\n[preset.w]\ntitle = \"W\"\nmessage = \"m\"\n[preset.w.preset.x]\n",
+        )
+        .unwrap();
+        assert_eq!(warnings.len(), 3, "{warnings:?}");
+        assert_eq!(options.title, None);
+        assert_eq!(options.presets["w"].title.as_deref(), Some("W"));
+        let error = read("[preset.w]\ncolor = 300").unwrap_err();
+        assert!(error.contains("line 2"), "{error}");
+    }
+
+    #[test]
+    fn dotted_preset_names() {
+        let (_, warnings) = read("[preset.app.warning]\ncolor = 1").unwrap();
+        assert!(
+            warnings[0].contains("use [preset.\"app.warning\"]"),
+            "{warnings:?}"
+        );
+        let (options, warnings) = read("[preset.\"app.warning\"]\ncolor = 1").unwrap();
+        assert!(warnings.is_empty() && options.presets.contains_key("app.warning"));
+    }
+
+    #[test]
+    fn example_preset_is_valid() {
+        let example: String = DEFAULT_CONFIG
+            .lines()
+            .filter_map(|line| line.strip_prefix("#   "))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        let (options, warnings) = read(&example).unwrap();
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert!(options.presets.contains_key("warning"));
     }
 }

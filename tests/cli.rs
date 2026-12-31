@@ -179,3 +179,35 @@ fn lines_before_and_after() {
     assert_eq!(hidden, "\n\n\n      \n  a   \n      \n");
     assert!(!bruce(&["-B", "256", "a"], "").status.success());
 }
+
+#[test]
+fn presets() {
+    let file = std::env::temp_dir().join(format!("bruce-presets-{}.toml", std::process::id()));
+    std::fs::write(
+        &file,
+        "align = \"r\"\nborder = \"ascii\"\n[preset.warn]\ntitle = \"W\"\n\
+         border = \"thick\"\nwidth = 200\n",
+    )
+    .unwrap();
+    let path = file.to_str().unwrap();
+
+    let text = out(&["--config", path, "-p", "warn", "hi"], "");
+    assert!(
+        text.starts_with("┏━ W ━") && text.contains("hi ┃"),
+        "{text}"
+    );
+    assert_eq!(text.lines().next().unwrap().chars().count(), 80);
+    let text = out(
+        &["--config", path, "-p", "warn", "-t", "T", "-b", "n", "hi"],
+        "",
+    );
+    assert!(text.starts_with("┌─ T ─"), "{text}");
+    assert!(out(&["--config", path, "--presets"], "").starts_with("warn  "));
+    assert_eq!(out(&["--presets"], ""), "No presets defined.\n");
+    assert!(
+        !bruce(&["--config", path, "-p", "nope", "hi"], "")
+            .status
+            .success()
+    );
+    std::fs::remove_file(file).unwrap();
+}
