@@ -13,13 +13,23 @@ $ bruce -w 40 -a center Release 1.0
 
 ## Installation
 
-With a recent stable Rust toolchain:
+### crates.io
 
 ```sh
-cargo install --locked --git https://github.com/tessus/bruce
+cargo install bruce
 ```
 
-Linux and macOS are the supported platforms.
+### Binary releases
+
+See the available binaries on the [releases](https://github.com/tessus/bruce/releases/) page.
+
+### Build from source
+
+```sh
+git clone https://github.com/tessus/bruce.git
+cd bruce/
+cargo install --path .
+```
 
 ## Usage
 
