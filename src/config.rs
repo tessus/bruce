@@ -243,6 +243,7 @@ mod tests {
             width,
             align,
             border,
+            position,
             before,
             after,
             color_mode,
@@ -271,6 +272,7 @@ mod tests {
         assert!(width.is_some());
         assert!(align.is_some());
         assert!(border.is_some());
+        assert!(position.is_some());
         assert!(before.is_some());
         assert!(after.is_some());
         assert!(color_mode.is_some());

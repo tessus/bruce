@@ -147,17 +147,13 @@ fn banner(cli: &Options, preset: &Options, file: &Options) -> Result<(), (u8, St
         .unwrap_or(false);
     let message = layout::prepare(&message, keep)
         .ok_or_else(|| (USAGE_ERROR, "the message is empty".to_string()))?;
+    let terminal = terminal_width();
     let min_width = preset
         .min_width
         .or(file.min_width)
         .map_or(DEFAULT_MIN_WIDTH, usize::from);
-    let width = layout::box_width(
-        cli.width,
-        preset.width.or(file.width),
-        terminal_width(),
-        min_width,
-    )
-    .map_err(|e| (USAGE_ERROR, e))?;
+    let width = layout::box_width(cli.width, preset.width.or(file.width), terminal, min_width)
+        .map_err(|e| (USAGE_ERROR, e))?;
 
     let paint = if color_enabled(cli, preset.color_mode.or(file.color_mode)) {
         let (border, text) = options::resolve_colors(cli, preset, file);
@@ -194,7 +190,13 @@ fn banner(cli: &Options, preset: &Options, file: &Options) -> Result<(), (u8, St
     let lines = |n: Option<u8>| "\n".repeat(usize::from(n.unwrap_or(0)));
     let before = lines(cli.before.or(preset.before).or(file.before));
     let after = lines(cli.after.or(preset.after).or(file.after));
+    let position = cli
+        .position
+        .or(preset.position)
+        .or(file.position)
+        .unwrap_or(layout::Align::Left);
     let banner = layout::render(message, &layout, &paint);
+    let banner = layout::place(&banner, width, terminal, position);
     print(&format!("{before}{banner}{after}"))
 }
 

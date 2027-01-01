@@ -51,6 +51,7 @@ bruce -- "-v is not an option here"    # message starting with a hyphen
 | `-w`, `--width <N\|N%>`  | Box width in columns or percent of the terminal     |
 | `-a`, `--align <ALIGN>`  | `left`, `center`, `right` (or `l`, `c`, `r`)        |
 | `-b`, `--border <STYLE>` | Border style, see below                             |
+| `-P`, `--position <POS>` | Box `left`, `center`, `right` in the terminal       |
 | `-t`, `--title <TEXT>`   | Title in the top border (not with `hidden`, `none`) |
 | `-B`, `--before <N>`     | Empty lines before the box                          |
 | `-A`, `--after <N>`      | Empty lines after the box                           |
@@ -112,6 +113,7 @@ width = "50%"                   # or columns; capped at the terminal width
 min_width = 50                  # only for the default width
 align = "left"                  # left, center, right
 border = "rounded"              # see "Border styles"
+position = "left"               # left, center, right
 before = 0                      # empty lines before the box
 after = 0                       # empty lines after the box
 keep_trailing_newlines = false  # true: each adds an empty line in the box

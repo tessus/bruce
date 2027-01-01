@@ -43,6 +43,10 @@ pub struct Options {
     #[arg(short, long, value_enum, value_name = "STYLE")]
     pub border: Option<Border>,
 
+    /// Position of the box in the terminal (also l, c, r) [default: left]
+    #[arg(short = 'P', long, value_enum)]
+    pub position: Option<Align>,
+
     /// When to use color
     #[arg(long, value_enum, value_name = "WHEN")]
     pub color_mode: Option<ColorMode>,

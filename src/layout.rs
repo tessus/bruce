@@ -267,6 +267,21 @@ pub fn render(message: &str, layout: &Layout, paint: &Paint) -> String {
     out
 }
 
+/// Move a rendered box to its position in the terminal. A box that is as wide
+/// as the terminal, or wider, stays where it is.
+pub fn place(banner: &str, box_width: usize, terminal: usize, position: Align) -> String {
+    let free = terminal.saturating_sub(box_width);
+    let indent = " ".repeat(match position {
+        Align::Left => 0,
+        Align::Center => free / 2,
+        Align::Right => free,
+    });
+    banner
+        .split_inclusive('\n')
+        .map(|line| format!("{indent}{line}"))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,6 +392,14 @@ mod tests {
         assert_eq!(box_width(None, columns(20), 80, 50), Ok(20));
         assert_eq!(box_width(Some(Width::Percent(25)), None, 81, 50), Ok(20));
         assert!(box_width(columns(5), None, 80, 50).is_err());
+    }
+
+    #[test]
+    fn positions() {
+        assert_eq!(place("ab\ncd\n", 2, 7, Align::Left), "ab\ncd\n");
+        assert_eq!(place("ab\ncd\n", 2, 7, Align::Center), "  ab\n  cd\n");
+        assert_eq!(place("ab\n", 2, 7, Align::Right), "     ab\n");
+        assert_eq!(place("ab\n", 9, 7, Align::Right), "ab\n");
     }
 
     #[test]

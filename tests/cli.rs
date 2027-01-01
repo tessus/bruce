@@ -211,3 +211,14 @@ fn presets() {
     );
     std::fs::remove_file(file).unwrap();
 }
+
+#[test]
+fn position() {
+    let banner = out(&["-w", "10", "-P", "r", "-B", "1", "hi"], "");
+    let pad = " ".repeat(70);
+    assert!(banner.starts_with(&format!("\n{pad}╭")), "{banner}");
+    assert!(
+        out(&["-w", "10", "--position", "center", "hi"], "")
+            .starts_with(&format!("{}╭", " ".repeat(35)))
+    );
+}
